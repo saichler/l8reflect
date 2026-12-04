@@ -37,9 +37,10 @@ var keyDecoratorTypes = []l8reflect.L8DecoratorType{
 
 // modelDecorators returns the decorators declared in the .proto file of a
 // generated type, as lists of Go field names: keys in position order, and the
-// fields that have AlwaysFull or Aimask. A type that is not a proto message,
-// or declares none, returns an empty map. A key with a repeated or a missing
-// position is an error in the model.
+// fields that have AlwaysFull, Aimask or Operational. A type that is not a
+// proto message, or declares none, returns an empty map. A key with a repeated
+// or a missing position is an error in the model, and so is an operational
+// field that is part of a key or is a time series.
 func modelDecorators(_type reflect.Type) (map[l8reflect.L8DecoratorType][]string, error) {
 	result := make(map[l8reflect.L8DecoratorType][]string)
 	msg, ok := reflect.New(_type).Interface().(proto.Message)
@@ -74,6 +75,12 @@ func modelDecorators(_type reflect.Type) (map[l8reflect.L8DecoratorType][]string
 		if proto.GetExtension(opts, l8reflect.E_Aimask).(bool) {
 			result[l8reflect.L8DecoratorType_Aimask] = append(result[l8reflect.L8DecoratorType_Aimask], goField.Name)
 		}
+		if proto.GetExtension(opts, l8reflect.E_Operational).(bool) {
+			if err := checkOperational(fd, keyPositions, goField.Name, _type.Name()); err != nil {
+				return nil, err
+			}
+			result[l8reflect.L8DecoratorType_Operational] = append(result[l8reflect.L8DecoratorType_Operational], goField.Name)
+		}
 	}
 	for decoratorType, byPosition := range positions {
 		keyFields := make([]string, len(byPosition))
@@ -88,6 +95,25 @@ func modelDecorators(_type reflect.Type) (map[l8reflect.L8DecoratorType][]string
 	}
 	return result, nil
 }
+
+// checkOperational rejects an operational field that the ORM can't leave
+// empty or never writes: a key field, or a time series.
+func checkOperational(fd protoreflect.FieldDescriptor, keyPositions []int32, fieldName, typeName string) error {
+	for k, position := range keyPositions {
+		if position != 0 {
+			return errors.New(strings2.New(fieldName, " of ", typeName, " is operational and part of the ",
+				keyName(keyDecoratorTypes[k])).String())
+		}
+	}
+	if fd.Message() != nil && fd.Message().Name() == timeSeriesType {
+		return errors.New(strings2.New(fieldName, " of ", typeName,
+			" is operational and a time series, which is never in the relational tables").String())
+	}
+	return nil
+}
+
+// timeSeriesType is the point type of a time-series field.
+const timeSeriesType = "L8TimeSeriesPoint"
 
 // addKeyPosition records a field's position in a key. 0 is not part of the key.
 func addKeyPosition(positions map[l8reflect.L8DecoratorType]map[int32]string, decoratorType l8reflect.L8DecoratorType,
