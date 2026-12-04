@@ -36,41 +36,36 @@ func (this *Introspector) Decorators() ifs.IDecorators {
 // Primary keys are used to uniquely identify instances within collections.
 // This method is thread-safe.
 func (this *Introspector) AddPrimaryKeyDecorator(any interface{}, fields ...string) error {
-	this.mutex.Lock()
-	defer this.mutex.Unlock()
-	node, _, err := this.nodeFor(any)
-	if err != nil || node == nil {
-		node, _ = this.inspect(any)
-	}
-	addDecorator(l8reflect.L8DecoratorType_Primary, fields, node)
-	return nil
+	return this.addKeyDecorator(l8reflect.L8DecoratorType_Primary, any, fields)
 }
 
 // AddUniqueKeyDecorator marks the specified fields as a unique key.
 // Unique keys identify unique instances within collections but are secondary to primary keys.
 // This method is thread-safe.
 func (this *Introspector) AddUniqueKeyDecorator(any interface{}, fields ...string) error {
-	this.mutex.Lock()
-	defer this.mutex.Unlock()
-	node, _, err := this.nodeFor(any)
-	if err != nil || node == nil {
-		return err
-	}
-	addDecorator(l8reflect.L8DecoratorType_Unique, fields, node)
-	return nil
+	return this.addKeyDecorator(l8reflect.L8DecoratorType_Unique, any, fields)
 }
 
 // AddNonUniqueKeyDecorator marks the specified fields as a non-unique key.
 // Non-unique keys are used for grouping or indexing without uniqueness guarantee.
 // This method is thread-safe.
 func (this *Introspector) AddNonUniqueKeyDecorator(any interface{}, fields ...string) error {
+	return this.addKeyDecorator(l8reflect.L8DecoratorType_NonUnique, any, fields)
+}
+
+// addKeyDecorator sets a key decorator (primary, unique or non-unique) on the
+// node of any's type, inspecting the type first when it has no node yet.
+func (this *Introspector) addKeyDecorator(decoratorType l8reflect.L8DecoratorType, any interface{}, fields []string) error {
 	this.mutex.Lock()
 	defer this.mutex.Unlock()
 	node, _, err := this.nodeFor(any)
-	if err != nil || node == nil {
-		return err
+	if err != nil {
+		node, err = this.inspect(any)
+		if err != nil {
+			return err
+		}
 	}
-	addDecorator(l8reflect.L8DecoratorType_NonUnique, fields, node)
+	addDecorator(decoratorType, fields, node)
 	return nil
 }
 
