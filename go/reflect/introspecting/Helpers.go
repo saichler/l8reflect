@@ -102,6 +102,7 @@ func (this *Introspector) inspectStruct(_type reflect.Type, _parent *l8reflect.L
 		return localNode
 	}
 	localNode.IsStruct = true
+	addModelDecorators(_type, localNode)
 	this.registry.RegisterType(_type)
 	for index := 0; index < _type.NumField(); index++ {
 		field := _type.Field(index)

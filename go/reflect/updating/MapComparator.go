@@ -19,6 +19,7 @@ package updating
 import (
 	"reflect"
 
+	"github.com/saichler/l8reflect/go/reflect/helping"
 	"github.com/saichler/l8reflect/go/reflect/properties"
 	"github.com/saichler/l8types/go/ifs"
 	"github.com/saichler/l8types/go/types/l8reflect"
@@ -45,7 +46,7 @@ func mapUpdate(instance *properties.Property, node *l8reflect.L8Node, oldValue, 
 		return nil
 	}
 
-	alwaysFullDecorator := instance.Resources().Introspector().Decorators().BoolDecoratorValueForNode(node, l8reflect.L8DecoratorType_AlwaysFull)
+	alwaysFullDecorator := helping.AlwaysFullNode(node)
 	if newValue.IsValid() && !newValue.IsNil() && alwaysFullDecorator {
 		updates.addUpdate(instance, nil, newValue.Interface())
 		if !updates.dryRun {

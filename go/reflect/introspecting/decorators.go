@@ -55,6 +55,8 @@ func (this *Introspector) AddNonUniqueKeyDecorator(any interface{}, fields ...st
 
 // addKeyDecorator sets a key decorator (primary, unique or non-unique) on the
 // node of any's type, inspecting the type first when it has no node yet.
+// When the model declares this key in its .proto, the model's key stays: no
+// fields or the same fields are accepted, and other fields are an error.
 func (this *Introspector) addKeyDecorator(decoratorType l8reflect.L8DecoratorType, any interface{}, fields []string) error {
 	this.mutex.Lock()
 	defer this.mutex.Unlock()
@@ -64,6 +66,11 @@ func (this *Introspector) addKeyDecorator(decoratorType l8reflect.L8DecoratorTyp
 		if err != nil {
 			return err
 		}
+	}
+	_, t := helping.ValueAndType(any)
+	set, err := checkCodeKey(t, decoratorType, fields)
+	if err != nil || !set {
+		return err
 	}
 	addDecorator(decoratorType, fields, node)
 	return nil
@@ -284,9 +291,15 @@ func addAlwayOverwriteDecorator(rnode *l8reflect.L8Node) {
 	addDecorator(l8reflect.L8DecoratorType_AlwaysFull, []string{}, rnode)
 }
 
-// AlwaysFullDecorator checks if a type has the always-full decorator.
+// AlwaysFullDecorator checks if a type has the always-full decorator set by
+// AddAlwayOverwriteDecorator. A model's always_full fields are a list on
+// their type's node instead (AlwaysFullFields).
 func (this *Introspector) AlwaysFullDecorator(any interface{}) bool {
-	return this.BoolDecoratorValueFor(any, l8reflect.L8DecoratorType_AlwaysFull)
+	node, _, err := this.NodeFor(any)
+	if err != nil {
+		return false
+	}
+	return helping.AlwaysFullNode(node)
 }
 
 // BoolDecoratorValueFor checks if a decorator type exists on a value's type.
